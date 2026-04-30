@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Play Música - Custom Edition</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #1DB954;
+            --bg-overlay: rgba(0, 0, 0, 0.7); /* Para garantir leitura sobre o wallpaper */
+            --card-bg: rgba(255, 255, 255, 0.1);
+            --text-main: #ffffff;
+            --danger: #ff4d4d;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            margin: 0;
+            background-color: #000;
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            transition: background 0.5s ease;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        /* Camada de escurecimento para o wallpaper não atrapalhar a visão */
+        .glass-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-overlay);
+            backdrop-filter: blur(5px);
+            z-index: 1;
+        }
+
+        .app-shell {
+            width: 100%;
+            max-width: 500px;
+            position: relative;
+            z-index: 2;
+            display: flex;
+            flex-direction: column;
+            padding-bottom: 90px;
+        }
+
+        /* TELA DE BLOQUEIO */
+        #lock-screen {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #000;
+            z-index: 99999;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 40px;
+        }
+
+        /* HEADER */
+        .header { padding: 40px 20px 20px; display: flex; justify-content: space-between; align-items: start; }
+        .status-pill {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            background: var(--primary);
+            color: #000;
+        }
+
+        /* SELETOR DE WALLPAPER */
+        .wallpaper-selector {
+            padding: 0 20px;
+            margin-bottom: 25px;
+        }
+        .wp-options {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding: 10px 0;
+            scrollbar-width: none;
+        }
+        .wp-thumb {
+            min-width: 60px;
+            height: 60px;
+            border-radius: 10px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            object-fit: cover;
+            background: #333;
+        }
+        .wp-thumb.locked { opacity: 0.3; cursor: not-allowed; }
+        .wp-thumb.active { border-color: var(--primary); }
+
+        /* PLAYER */
+        .player-focus { padding: 20px; text-align: center; }
+        .main-art {
+            width: 260px; height: 260px; margin: 0 auto;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            background: url('https://images.unsplash.com/photo-1459749411177-042180ce6742?w=400') center/cover;
+        }
+
+        .lyrics-engine { height: 80px; margin: 20px 0; font-size: 18px; font-weight: 700; color: #888; }
+        .lyric-active { color: var(--primary); }
+
+        .play-circle {
+            width: 70px; height: 70px; background: #fff; color: #000;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 28px; margin: 0 auto; cursor: pointer;
+        }
+
+        .btn-premium {
+            background: var(--primary); color: #000; border: none; padding: 15px 30px;
+            border-radius: 30px; font-weight: 800; cursor: pointer; text-decoration: none;
+            display: block; width: 80%; margin: 20px auto; text-align: center;
+        }
+
+        .nav-bar {
+            position: fixed; bottom: 0; width: 100%; max-width: 500px;
+            height: 70px; background: rgba(0,0,0,0.8); display: flex;
+            justify-content: space-around; align-items: center; z-index: 1000;
+        }
+        .nav-item { color: #666; font-size: 20px; }
+        .nav-item.active { color: var(--primary); }
+    </style>
+</head>
+<body id="main-body">
+
+<div class="glass-overlay"></div>
+
+<div id="lock-screen">
+    <i class="fas fa-lock" style="font-size: 50px; color: var(--danger); margin-bottom: 20px;"></i>
+    <h1>Assinatura Expirada</h1>
+    <p>O acesso gratuito de 7 dias acabou. Pague para liberar músicas e temas.</p>
+    <button class="btn-premium" onclick="confirmPayment()">PAGAR MENSALIDADE</button>
+</div>
+
+<div class="app-shell">
+    <header class="header">
+        <div>
+            <div id="status-tag" class="status-pill">Verificando...</div>
+            <h1 style="margin: 5px 0 0; font-size: 24px;">Play Música</h1>
+        </div>
+        <i class="fas fa-crown" id="premium-icon" style="color: #666; font-size: 24px;"></i>
+    </header>
+
+    <div class="wallpaper-selector">
+        <p style="font-size: 12px; font-weight: bold; margin-bottom: 5px;">PAPEL DE PAREDE (PREMIUM)</p>
+        <div class="wp-options" id="wp-list">
+            <img src="https://images.unsplash.com/photo-1557683316-973673baf926?w=100" class="wp-thumb" onclick="changeBG(this.src)">
+            <img src="https://images.unsplash.com/photo-1534531173927-aeb928d54385?w=100" class="wp-thumb" onclick="changeBG(this.src)">
+            <img src="https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=100" class="wp-thumb" onclick="changeBG(this.src)">
+            <img src="https://images.unsplash.com/photo-1614613535308-eb5fbd3d2c17?w=100" class="wp-thumb" onclick="changeBG(this.src)">
+        </div>
+    </div>
+
+    <div id="dynamic-content">
+        <div class="player-focus">
+            <div class="main-art"></div>
+            <h2 style="margin: 15px 0 5px;">Song Premium</h2>
+            <p style="color: #aaa; margin: 0;">Artista Verificado</p>
+
+            <div class="lyrics-engine" id="lyrics-ui">
+                <p>Letras sincronizadas...</p>
+            </div>
+
+            <div class="play-circle" onclick="togglePlay()">
+                <i class="fas fa-play" id="btn-icon"></i>
+            </div>
+            
+            <button class="btn-premium" style="background: #333; color: white;" onclick="downloadAction()">
+                <i class="fas fa-download"></i> BAIXAR MP3
+            </button>
+        </div>
+    </div>
+
+    <nav class="nav-bar">
+        <i class="fas fa-home nav-item active"></i>
+        <i class="fas fa-search nav-item"></i>
+        <i class="fas fa-folder nav-item"></i>
+        <i class="fas fa-cog nav-item"></i>
+    </nav>
+</div>
+
+<script>
+    const TRIAL_DAYS = 7;
+    const GRACE_DAYS = 5;
+    
+    let db = JSON.parse(localStorage.getItem('play_v4_db')) || {
+        joined: new Date().getTime(),
+        premium: false,
+        lastPay: null,
+        bg: 'https://images.unsplash.com/photo-1557683316-973673baf926?w=800'
+    };
+
+    function init() {
+        const now = new Date().getTime();
+        const diffDays = Math.floor((now - db.joined) / (1000 * 60 * 60 * 24));
+        const statusTag = document.getElementById('status-tag');
+        const lock = document.getElementById('lock-screen');
+        const premiumIcon = document.getElementById('premium-icon');
+
+        // Aplicar Wallpaper salvo
+        document.body.style.backgroundImage = `url('${db.bg}')`;
+
+        if (db.premium) {
+            const payDiff = Math.floor((now - db.lastPay) / (1000 * 60 * 60 * 24));
+            if (payDiff <= 30 + GRACE_DAYS) {
+                statusTag.innerText = "Premium Ativo";
+                premiumIcon.style.color = "gold";
+            } else {
+                lock.style.display = "flex";
+            }
+        } else {
+            if (diffDays > TRIAL_DAYS) {
+                lock.style.display = "flex";
+            } else {
+                statusTag.innerText = `Trial: ${TRIAL_DAYS - diffDays} Dias`;
+            }
+            
+            // Bloquear visualmente os wallpapers para não-premium
+            const thumbs = document.querySelectorAll('.wp-thumb');
+            thumbs.forEach(t => t.classList.add('locked'));
+        }
+    }
+
+    function changeBG(url) {
+        if (!db.premium) {
+            alert("🔒 Função Exclusiva Premium! Assine para mudar o papel de parede.");
+            return;
+        }
+        const highRes = url.replace('w=100', 'w=1000');
+        document.body.style.backgroundImage = `url('${highRes}')`;
+        db.bg = highRes;
+        save();
+        
+        document.querySelectorAll('.wp-thumb').forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+    }
+
+    function confirmPayment() {
+        db.premium = true;
+        db.lastPay = new Date().getTime();
+        save();
+        location.reload();
+    }
+
+    function downloadAction() {
+        if (!db.premium) alert("🔒 Apenas assinantes podem baixar.");
+        else alert("Download MP3 iniciado!");
+    }
+
+    function save() { localStorage.setItem('play_v4_db', JSON.stringify(db)); }
+
+    let playing = false;
+    function togglePlay() {
+        const icon = document.getElementById('btn-icon');
+        playing = !playing;
+        icon.className = playing ? "fas fa-pause" : "fas fa-play";
+        if(playing) {
+            document.getElementById('lyrics-ui').innerHTML = "<p class='lyric-active'>Você está ouvindo com qualidade Ultra!</p>";
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
